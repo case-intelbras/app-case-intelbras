@@ -1,0 +1,8 @@
+# Identificadores, sem credenciais. Publicação desativada nesta etapa.
+enabled: false
+aws:
+  account_id: ""
+  region: ""
+  role_arn: ""
+ecr:
+  repository: ""

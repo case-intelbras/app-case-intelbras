@@ -1,0 +1,26 @@
+name: case-intelbras-ci
+services:
+  app:
+    image: ${APP_IMAGE:?Defina APP_IMAGE}
+    mem_limit: 384m
+    environment:
+      SPRING_PROFILES_ACTIVE: mock
+      INTELBRAS_BASE_URL: http://wiremock:8080
+    depends_on:
+      wiremock:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 2s
+      retries: 30
+      start_period: 30s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  wiremock:
+    image: wiremock/wiremock:3.13.2
+    mem_limit: 256m
+    volumes:
+      - ../local/wiremock:/home/wiremock:ro
