@@ -87,7 +87,7 @@ jobs:
       - name: Semgrep Java scan
         run: |
           mkdir -p .security-reports
-          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
             --config p/java --metrics=off --quiet --json --output .security-reports/sast.json src/main
       - name: SAST gate (ERROR blocks; other levels warn)
         run: python3 .github/scripts/checks.py semgrep .security-reports/sast.json
@@ -235,18 +235,28 @@ jobs:
           EXTENDED: ${{ needs.image.result }} ${{ needs.dast.result }}
           FULL: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         run: |
+          names='Secrets Tests-and-coverage SAST SCA'
+          index=1
           for result in $CORE; do
+            name=$(printf '%s\n' "$names" | cut -d' ' -f"$index")
+            echo "Validação $name: $result"
             if [ "$result" != success ]; then
-              echo '::error::Uma validação obrigatória falhou ou não foi executada.'
+              echo "::error::Validação obrigatória $name terminou com status: $result. Consulte o job correspondente acima."
               exit 1
             fi
+            index=$((index + 1))
           done
           if [ "$FULL" = true ]; then
+            names='Container-scan DAST'
+            index=1
             for result in $EXTENDED; do
+              name=$(printf '%s\n' "$names" | cut -d' ' -f"$index")
+              echo "Validação $name: $result"
               if [ "$result" != success ]; then
-                echo '::error::Container scan ou DAST não passou na main.'
+                echo "::error::Validação $name terminou com status: $result. Consulte o job correspondente acima."
                 exit 1
               fi
+              index=$((index + 1))
             done
           fi
 
