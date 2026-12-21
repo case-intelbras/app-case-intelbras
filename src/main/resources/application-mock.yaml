@@ -1,0 +1,2 @@
+intelbras:
+  base-url: ${INTELBRAS_BASE_URL:http://wiremock:8080}

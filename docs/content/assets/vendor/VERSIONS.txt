@@ -1,0 +1,6 @@
+# Bibliotecas locais
+
+- swagger-ui-dist 5.36.0 — Apache-2.0, licença em swagger-LICENSE.
+- mermaid 13.0.0 — MIT, licença em mermaid-LICENSE.
+
+Distribuições obtidas dos tarballs oficiais do npm. Recursos são servidos pelo próprio site, sem CDN em tempo de execução. Atualize as versões e execute a validação do site ao atualizar os arquivos.

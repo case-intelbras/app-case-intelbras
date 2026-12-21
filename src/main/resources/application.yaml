@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: casa-inteligente
+  main:
+    banner-mode: "off"
+server:
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+logging:
+  structured:
+    format:
+      console: logstash
+intelbras:
+  base-url: ${INTELBRAS_BASE_URL:https://api-casainteligente.intelbras.com.br}
+  ssm-parameter-name: ${INTELBRAS_SSM_PARAMETER:}
+  attempt-timeout: 15s
+  total-timeout: 30s
+  retry-backoff: 250ms
+  retries: 3
+
+springdoc:
+  swagger-ui:
+    path: /swagger
+    disable-swagger-default-url: true
+    validator-url: ""
+
+aws:
+  region: ${AWS_REGION:}

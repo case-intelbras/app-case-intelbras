@@ -1,0 +1,4 @@
+{
+  "request": {"method": "POST", "urlPath": "/produtos/listar-dispositivos/v1"},
+  "response": {"status": 200, "headers": {"Content-Type": "application/json"}, "jsonBody": {"dispositivos": [{"id": "dispositivo-ficticio", "nome": "Lâmpada de teste"}]}}
+}

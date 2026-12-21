@@ -1,0 +1,223 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Casa Inteligente — API de integração",
+    "description": "Consulta paginada de dispositivos Intelbras. Respostas de sucesso são repassadas\nsem transformação. O token do provedor é obtido do AWS Parameter Store, sem armazenamento em arquivo.\nO Compose local usa o profile mock com WireMock. A API não exige autenticação do consumidor.\n",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Aplicação local — Compose com profile mock"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Saúde"
+        ],
+        "summary": "Verifica a saúde do processo",
+        "description": "Retorna UP enquanto o processo responde. Não lê o token nem consulta a Intelbras.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Aplicação respondendo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "status": "UP"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dispositivos": {
+      "get": {
+        "tags": [
+          "Dispositivos"
+        ],
+        "summary": "Lista uma página de dispositivos",
+        "description": "Consulta uma página na Intelbras por POST e retorna o JSON sem transformação.\nO token Bearer é obtido do AWS Parameter Store a cada tentativa. Os parâmetros são enviados no corpo JSON.\nTimeout: 15 segundos por tentativa e 30 segundos no total.\nAté 3 retries com backoff para 5xx, falha de transporte ou timeout; 4xx não têm retry.\n",
+        "operationId": "devices",
+        "parameters": [
+          {
+            "name": "tamanhoPagina",
+            "in": "query",
+            "description": "Itens por página. Maior que zero.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página consultada, a partir de 1.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "origem",
+            "in": "query",
+            "description": "Origem da consulta; encaminhada ao provedor.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "todos"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JSON do provedor, sem alteração.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros inválidos. Erros de conversão usam a resposta padrão do Spring.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "error": "invalid_pagination"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Falha no Parameter Store ou na Intelbras. Detalhes externos e credenciais não são repassados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "error": "upstream_unavailable"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Timeout por tentativa ou limite total atingido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "error": "upstream_timeout"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/actuator/health": {
+      "get": {
+        "tags": [
+          "Saúde"
+        ],
+        "summary": "Verifica os indicadores de saúde da aplicação",
+        "description": "Indicador do Spring Actuator. Não consulta a Intelbras. Retorna o estado de saúde, sem detalhes internos.",
+        "operationId": "_actuator_health",
+        "responses": {
+          "200": {
+            "description": "Indicador saudável.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "status": "UP"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Indicador indisponível ou não pronto."
+          }
+        }
+      }
+    },
+    "/actuator/health/readiness": {
+      "get": {
+        "tags": [
+          "Saúde"
+        ],
+        "summary": "Verifica se a aplicação está pronta para receber tráfego",
+        "description": "Indicador do Spring Actuator. Não consulta a Intelbras. Retorna o estado de saúde, sem detalhes internos.",
+        "operationId": "_actuator_health_readiness",
+        "responses": {
+          "200": {
+            "description": "Indicador saudável.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "status": "UP"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Indicador indisponível ou não pronto."
+          }
+        }
+      }
+    },
+    "/actuator/health/liveness": {
+      "get": {
+        "tags": [
+          "Saúde"
+        ],
+        "summary": "Verifica se o processo está vivo",
+        "description": "Indicador do Spring Actuator. Não consulta a Intelbras. Retorna o estado de saúde, sem detalhes internos.",
+        "operationId": "_actuator_health_liveness",
+        "responses": {
+          "200": {
+            "description": "Indicador saudável.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "status": "UP"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Indicador indisponível ou não pronto."
+          }
+        }
+      }
+    }
+  },
+  "components": {}
+}

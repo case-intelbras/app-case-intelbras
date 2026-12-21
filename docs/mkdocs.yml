@@ -1,0 +1,66 @@
+site_name: Casa Inteligente · Documentação técnica
+site_description: Consulta de dispositivos, parâmetros e respostas da API Casa Inteligente
+site_url: https://case-intelbras.github.io/app-case-intelbras/
+repo_url: https://github.com/case-intelbras/app-case-intelbras
+repo_name: case-intelbras/app-case-intelbras
+docs_dir: content
+site_dir: site
+strict: true
+theme:
+  name: material
+  language: pt
+  font: false
+  logo: assets/images/intelbras.svg
+  palette:
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Usar tema escuro
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Usar tema claro
+  features:
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+plugins:
+  - search:
+      lang: pt
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.details
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: service-diagram
+          format: !!python/name:pymdownx.superfences.fence_code_format
+extra_css:
+  - assets/vendor/swagger-ui.css
+  - assets/stylesheets/site.css
+extra_javascript:
+  - assets/vendor/swagger-ui-bundle.js
+  - assets/vendor/mermaid.min.js
+  - assets/javascripts/site.js
+nav:
+  - API de dispositivos: index.md
+  - Início rápido: operacao-local.md
+  - Uso na AWS: uso-aws.md
+  - Referência HTTP: api.md
+  - Autenticação: token.md
+  - Erros e disponibilidade: runbook.md
+  - Integração: arquitetura.md

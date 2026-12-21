@@ -1,0 +1,13 @@
+title = "Service secret scanning"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "intelbras-access-token"
+description = "Intelbras access token"
+regex = '''\bOt_[A-Za-z0-9_-]{20,}\b'''
+keywords = ["Ot_"]
+
+[[allowlists]]
+description = "Pinned third-party distributions; maintained separately"
+paths = ['''(^|/)docs/content/assets/vendor/''']
