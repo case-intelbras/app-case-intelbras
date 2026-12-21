@@ -151,7 +151,7 @@ def main():
             data = {'site': [{'alerts': [{k: a.get(k) for k in ['riskcode', 'pluginid', 'name']}
                                         for a in site.get('alerts', [])]}
                              for site in data.get('site', [])]}
-            path.write_text(json.dumps(data, indent=2) + '\n')
+            Path('.security-reports/zap-sanitized.json').write_text(json.dumps(data, indent=2) + '\n')
         if not report(args.mode, data, args.require_java, args.require_os):
             return 1
     return 0
