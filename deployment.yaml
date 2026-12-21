@@ -1,8 +1,8 @@
 # Identificadores, sem credenciais. Publicação desativada nesta etapa.
-enabled: false
+enabled: true
 aws:
-  account_id: ""
-  region: ""
-  role_arn: ""
+  account_id: "231000399059"
+  region: "us-east-1"
+  role_arn: "arn:aws:iam::231000399059:role/GitHubActionsECRPublish"
 ecr:
   repository: ""

@@ -23,7 +23,7 @@ env:
 
 jobs:
   secrets:
-    name: Secrets
+    name: Proteção de segredos
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -31,42 +31,44 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Reject local/private files
+      - name: Bloquear arquivos locais ou privados
         run: python3 .github/scripts/checks.py paths
-      - name: Scan Git history (redacted)
+      - name: Procurar segredos no histórico Git
         run: >-
           docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE"
           git /repo --config /repo/.gitleaks.toml --redact=100 --no-banner
 
   validate:
-    name: Tests and coverage
+    name: Testes e cobertura
     needs: secrets
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Baixar código do repositório
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      - name: Preparar Java 21 e cache Maven
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Validate CI gates and publication configuration
+      - name: Validar regras da CI e configuração ECR
         run: |
           python3 -m pip install -r .github/requirements.txt
           python3 -m unittest discover -s .github/scripts -p 'test_*.py'
           python3 .github/scripts/checks.py deployment deployment.yaml
-      - name: Tests, integration and 90% coverage gate
+      - name: Executar testes e exigir cobertura mínima de 90%
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
-      - name: Upload tested JAR
+      - name: Guardar JAR aprovado pelos testes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: tested-jar
           path: target/casa-inteligente-0.1.0-SNAPSHOT.jar
           if-no-files-found: error
           retention-days: 2
-      - name: Test reports
+      - name: Guardar relatórios de testes e cobertura
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -77,7 +79,7 @@ jobs:
           retention-days: 7
 
   sast:
-    name: SAST
+    name: Análise estática de segurança (SAST)
     needs: secrets
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -85,14 +87,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Semgrep Java scan
+      - name: Analisar código Java com Semgrep
         run: |
           mkdir -p .security-reports
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e XDG_CONFIG_HOME=/tmp/.config -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
             --config p/java --metrics=off --quiet --json --output .security-reports/sast.json src/main
-      - name: SAST gate (ERROR blocks; other levels warn)
+      - name: Aplicar critérios de severidade do SAST
         run: python3 .github/scripts/checks.py semgrep .security-reports/sast.json
-      - name: Sanitized report
+      - name: Guardar relatório sanitizado do SAST
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -101,7 +103,7 @@ jobs:
           retention-days: 7
 
   sca:
-    name: SCA
+    name: Análise de dependências (SCA)
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -109,19 +111,20 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - name: Baixar JAR aprovado pelos testes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tested-jar
           path: target
-      - name: Scan dependencies and tested JAR
+      - name: Analisar vulnerabilidades nas dependências Java
         run: |
           mkdir -p .security-reports
           docker run --rm -v "$PWD:/repo" -w /repo "$TRIVY_IMAGE" rootfs \
             --scanners vuln --pkg-types library --list-all-pkgs --timeout 10m \
             --format json --output .security-reports/sca.json target
-      - name: Dependency severity gate
+      - name: Aplicar critérios de severidade das dependências
         run: python3 .github/scripts/checks.py trivy .security-reports/sca.json --require-java
-      - name: Dependency report
+      - name: Guardar relatório da análise de dependências
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -130,7 +133,7 @@ jobs:
           retention-days: 7
 
   image:
-    name: Container scan
+    name: Criar e analisar imagem container
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [validate, sast, sca]
     runs-on: ubuntu-latest
@@ -139,26 +142,29 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - name: Baixar JAR aprovado pelos testes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tested-jar
           path: target
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-      - name: Build image from tested JAR
+      - name: Preparar Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Montar imagem a partir do JAR testado
         run: docker buildx build --pull --file deploy/ci/Dockerfile --load --tag "candidate:$GITHUB_SHA" .
-      - name: Scan container
+      - name: Procurar vulnerabilidades na imagem
         run: |
           mkdir -p .security-reports
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             -v "$PWD:/repo" "$TRIVY_IMAGE" image --scanners vuln --list-all-pkgs --timeout 10m \
             --format json --output /repo/.security-reports/container.json "candidate:$GITHUB_SHA"
-      - name: Container severity gate
+      - name: Aplicar critérios de severidade da imagem
         run: python3 .github/scripts/checks.py trivy .security-reports/container.json --require-java --require-os
-      - name: Save validated image and checksum
+      - name: Guardar imagem validada e checksum
         run: |
           docker save "candidate:$GITHUB_SHA" -o candidate-image.tar
           sha256sum candidate-image.tar > candidate-image.sha256
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - name: Guardar imagem validada para o DAST e eventual publicação
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: candidate-image
           path: |
@@ -166,7 +172,7 @@ jobs:
             candidate-image.sha256
           if-no-files-found: error
           retention-days: 2
-      - name: Container report
+      - name: Guardar relatório da imagem
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -175,7 +181,7 @@ jobs:
           retention-days: 7
 
   dast:
-    name: DAST
+    name: Teste dinâmico de segurança (DAST)
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -185,10 +191,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - name: Baixar imagem validada
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: candidate-image
-      - name: Verify image and start isolated mock environment
+      - name: Conferir imagem e iniciar ambiente isolado com WireMock
         run: |
           sha256sum -c candidate-image.sha256
           docker load -i candidate-image.tar
@@ -197,7 +204,7 @@ jobs:
             echo '::error::Aplicação de teste não iniciou; consulte os logs acima.'
             exit 1
           fi
-      - name: ZAP API scan against WireMock-backed application
+      - name: Analisar API com ZAP no ambiente WireMock
         run: |
           mkdir -p .security-reports
           chmod 777 .security-reports
@@ -215,12 +222,12 @@ jobs:
             echo '::error::ZAP terminou sem gerar .security-reports/zap.json.'
             exit 1
           fi
-      - name: DAST severity gate
+      - name: Aplicar critérios de severidade do DAST
         run: python3 .github/scripts/checks.py zap .security-reports/zap.json
-      - name: Stop test environment
+      - name: Encerrar ambiente isolado de teste
         if: always()
         run: docker compose -f deploy/ci/compose.yaml down
-      - name: Sanitized DAST report
+      - name: Guardar relatório sanitizado do DAST
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -234,7 +241,7 @@ jobs:
     needs: [secrets, validate, sast, sca, image, dast]
     runs-on: ubuntu-latest
     steps:
-      - name: Require successful validation
+      - name: Confirmar sucesso de todas as validações obrigatórias
         env:
           CORE: ${{ needs.secrets.result }} ${{ needs.validate.result }} ${{ needs.sast.result }} ${{ needs.sca.result }}
           EXTENDED: ${{ needs.image.result }} ${{ needs.dast.result }}
@@ -266,12 +273,12 @@ jobs:
           fi
 
   open_pull_request:
-    name: Open or reuse PR to main
+    name: Abrir ou reutilizar PR para a main
     needs: required
     if: github.event_name == 'push' && github.ref != 'refs/heads/main' && needs.required.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Create pull request when one is not already open
+      - name: Criar PR se ainda não houver um aberto
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -287,7 +294,7 @@ jobs:
           fi
 
   config:
-    name: Publication configuration
+    name: Validar configuração de publicação ECR
     needs: required
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -298,15 +305,18 @@ jobs:
       role: ${{ steps.config.outputs.role }}
       repository: ${{ steps.config.outputs.repository }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Baixar configuração do repositório
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: python3 -m pip install -r .github/requirements.txt
-      - id: config
+      - name: Instalar dependências de validação
+        run: python3 -m pip install -r .github/requirements.txt
+      - name: Validar identificadores AWS e ECR
+        id: config
         run: python3 .github/scripts/checks.py deployment deployment.yaml
 
   environment:
-    name: Verify approval configuration
+    name: Verificar aprovação do environment ECR
     needs: config
     if: needs.config.outputs.enabled == 'true'
     runs-on: ubuntu-latest
@@ -314,10 +324,11 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Baixar configuração do repositório
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Verify environment has required reviewers
+      - name: Confirmar reviewer obrigatório no environment ecr
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -328,7 +339,7 @@ jobs:
           python3 .github/scripts/checks.py approval "$RUNNER_TEMP/ecr-environment.json"
 
   publish:
-    name: Publish ECR (manual approval)
+    name: Publicar imagem no ECR (aguarda aprovação)
     needs: [required, config, environment]
     if: needs.config.outputs.enabled == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -341,14 +352,15 @@ jobs:
       AWS_REGION: ${{ needs.config.outputs.region }}
       ECR_REPOSITORY: ${{ needs.config.outputs.repository }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - name: Baixar imagem aprovada pela CI
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: candidate-image
-      - name: Verify approved image
+      - name: Verificar checksum e carregar imagem validada
         run: |
           sha256sum -c candidate-image.sha256
           docker load -i candidate-image.tar
-      - name: Authenticate with OIDC after approval
+      - name: Autenticar na AWS via OIDC
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
         with:
           role-to-assume: ${{ needs.config.outputs.role }}
@@ -356,9 +368,10 @@ jobs:
           allowed-account-ids: ${{ needs.config.outputs.account }}
           role-session-name: gha-${{ github.run_id }}
           role-duration-seconds: 900
-      - id: login
+      - name: Entrar no Amazon ECR
+        id: login
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
-      - name: Push approved image
+      - name: Enviar imagem aprovada ao ECR
         env:
           REGISTRY: ${{ steps.login.outputs.registry }}
         run: |
