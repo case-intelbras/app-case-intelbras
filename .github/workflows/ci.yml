@@ -215,7 +215,8 @@ jobs:
             echo '::error::ZAP terminou sem gerar .security-reports/zap.json.'
             exit 1
           fi
-          chmod u+rw .security-reports/zap.json
+          docker run --rm --user 0:0 -v "$PWD/.security-reports:/zap/wrk" --entrypoint /bin/sh "$ZAP_IMAGE" \
+            -c 'chmod u+rw /zap/wrk/zap.json'
       - name: DAST severity gate
         run: python3 .github/scripts/checks.py zap .security-reports/zap.json
       - name: Stop test environment
