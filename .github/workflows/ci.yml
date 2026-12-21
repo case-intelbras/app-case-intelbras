@@ -87,7 +87,7 @@ jobs:
       - name: Semgrep Java scan
         run: |
           mkdir -p .security-reports
-          docker run --rm --user "$(id -u):$(id -g)" -e SEMGREP_USER_LOG_FILE=/tmp/semgrep-user.log -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e XDG_CONFIG_HOME=/tmp/.config -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
             --config p/java --metrics=off --quiet --json --output .security-reports/sast.json src/main
       - name: SAST gate (ERROR blocks; other levels warn)
         run: python3 .github/scripts/checks.py semgrep .security-reports/sast.json
