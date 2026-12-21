@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -21,6 +22,26 @@ env:
   ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
 
 jobs:
+  open_pull_request:
+    name: Open or reuse PR to main
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create pull request when one is not already open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.ref_name }}
+        run: |
+          existing=$(gh pr list --base main --head "$GH_REPO:$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            echo "PR #$existing já está aberto para $HEAD_BRANCH → main."
+          else
+            gh pr create --base main --head "$HEAD_BRANCH" \
+              --title "Merge $HEAD_BRANCH into main" \
+              --body "PR criado automaticamente após push para \`$HEAD_BRANCH\`. Revise os checks da CI antes do merge."
+          fi
+
   secrets:
     name: Secrets
     runs-on: ubuntu-latest
