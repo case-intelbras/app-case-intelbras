@@ -29,6 +29,8 @@ make docs-serve
 
 Prévia: http://localhost:8000/app-case-intelbras/.
 
+O rollout no EKS é gerenciado pelo repositório de infraestrutura com Argo CD. Os manifests de Deployment, Service e Ingress ficam em `kubernetes/` e usam uma tag SHA imutável da imagem publicada no ECR.
+
 - [Uso na AWS](docs/content/uso-aws.md)
 - [Referência HTTP](docs/content/api.md)
 - [Início rápido](docs/content/operacao-local.md)
