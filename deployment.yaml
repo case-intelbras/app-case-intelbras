@@ -5,4 +5,4 @@ aws:
   region: "us-east-1"
   role_arn: "arn:aws:iam::231000399059:role/GitHubActionsECRPublish"
 ecr:
-  repository: ""
+  repository: "intelbras-app"
